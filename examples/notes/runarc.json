@@ -1,0 +1,6 @@
+{
+  "Rename in memory": "checks_notes.Notes.test_rename",
+  "Write a file": "checks_notes.Notes.test_save",
+  "Open an existing note": "checks_notes.Notes.test_reopen",
+  "Keep the new title after reopening": "checks_notes.Notes.test_round_trip"
+}
