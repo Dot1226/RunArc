@@ -1,0 +1,16 @@
+$ git diff --name-only
+notes.py
+$ python3 runarc.py run
+VERIFIED  4/4 required checks in this run
+[exit 0]
+
+# Edit notes.py after the passing run
+$ git diff --name-only
+notes.py
+$ python3 runarc.py verify
+STALE  workspace, interpreter or checklist changed. Run python3 runarc.py run
+[exit 1]
+$ python3 runarc.py run
+  FAIL       Keep the new title after reopening
+BLOCKED  3/4 required checks in this run
+[exit 1]
