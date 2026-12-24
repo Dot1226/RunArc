@@ -1,42 +1,61 @@
-# AI 交付的这版代码，通过了你指定的测试吗？
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg">
+  <img alt="RunArc" src="docs/wordmark-light.svg" width="234">
+</picture>
 
-用 **RunArc** 在本地运行你选好的 Python 测试，支持 **pytest** 和 **unittest**。接手代码时，你可以核对两件事。**这些测试是否在同一次运行中全部通过？手里的文件是否仍和测试时一致？**
+**交付时，核对代码是否与测试时一致。**
 
-[English](README.md) · [看 21 秒中文演示](docs/demo-cn.mp4) · [复制给 AI 的指令](docs/handoff.md)
+RunArc 在本地运行你指定的 pytest 或 unittest 测试。接手 AI 写的代码时，可以查看哪些测试在同一次运行中通过，以及测试后文件有没有变化。
 
-![RunArc 演示。修改标题、保存、重新打开三项通过，漏跑了“重开后仍保留新标题”，结果为 BLOCKED 3/4。](docs/checks-zh.png)
+[English](README.md) · [接入项目](#接入项目) · [给 AI 的指令](docs/handoff.md) · [测试记录](docs/verification.md) · [MIT](LICENSE)
 
-**跑了三项，三项都过了。清单上还有第四项。** 你把笔记标题从「春天」改成「夏天」。单独测改名、保存、打开，都没问题。第四项把这三步连起来测，才发现重新打开后，标题又变回了「春天」。
+## 测试通过后，又改了一行
 
-## 亲手试一次
+四项测试全部通过。假设 AI 接着又改了笔记的保存逻辑。下面是[演示脚本的输出节选](docs/transcript.txt)。
 
-[下载 ZIP](https://github.com/Dot1226/RunArc/archive/refs/heads/main.zip)，解压后在项目根目录运行下面的命令。需要 Git 和 Python 3.9 以上版本（含 3.9），适用于 macOS、Linux 等提供 `fcntl` 的 POSIX 系统。演示无需额外安装 Python 包，也无需 AI 账号。
+```console
+$ python3 runarc.py run
+VERIFIED  4/4
 
-```sh
-python3 demo.py
+# 交付前又改了一行 notes.py
+$ python3 runarc.py verify
+STALE
+
+$ python3 runarc.py run
+BLOCKED  3/4
 ```
 
-演示会在临时 Git 仓库里修好这个问题。接下来，看看**修好后**的四次结果。
+`verify` 不重跑测试。它发现文件和上次记录不一致，标记为 `STALE`。重新跑完才知道，笔记保存后再打开，标题又变回了原名。
 
-| 你做了什么 | RunArc 的结果 |
-| --- | --- |
-| 先跑前三项，全部通过 | `BLOCKED 3/4` |
-| 单独补跑第四项，也通过了 | `BLOCKED 1/4` |
-| 四项一起跑，全部通过 | `VERIFIED 4/4` |
-| 再改一行代码，重新核对 | `STALE` |
+**复现这个例子**　从仓库根目录运行，需 Git、Python 3.9+ 和 POSIX `fcntl`。
 
-最后的 `STALE` 是预期结果，表示上次的测试记录已经过期。**为什么不能把两次通过的结果加起来？** 因为修第四项时，可能又改坏了第一项。RunArc 只看最近一次运行。
+```sh
+python3 examples/handoff.py
+```
 
-## 在自己的项目里用
+[查看实验脚本](examples/handoff.py) · [判定与退出码](docs/transcript.txt) · [查看实际失败的测试](examples/notes/checks_notes.py)
 
-当全量测试耗时太长，AI 每次只跑一部分时，你可以先挑出这次交付必须通过的测试。如果每次交付前，持续集成系统已经会对最终版本跑完全套测试，就可以沿用原流程。
+<details>
+<summary>直接看 Git diff 或重跑测试可以吗？</summary>
+
+可以。完整 diff 能看出改动。这个例子里，两次 `git diff --name-only` 都只列出 `notes.py`。RunArc 把最近一次测试记录与工作区文件、清单、Python 解释器路径及版本关联起来，方便换人或换会话时核对。若清单变了，需要重新审阅。环境依赖与测试断言仍需人工检查。
+
+</details>
+
+## 接入项目
+
+适合全量测试较慢、AI 经常分批跑测试的项目。先指定这次交付必跑的回归用例。**先跑三项，再单跑第四项，不能算四项一起通过。** 每次运行会替换上次记录。用 `python3 demo.py` 可以复现这种情况，也可以[看 21 秒演示](docs/demo-cn.mp4)。
+
+如果重跑整套测试很快，直接重跑更简单。RunArc 不会自动补写测试、审查断言或替代 CI。请只在可信项目中执行测试。
 
 1. **选测试。** 把 [runarc.py](runarc.py) 放进可信 Git 项目的根目录，在旁边新建 [runarc.json](examples/notes/runarc.json)。每条要求对应项目里一个已有的测试，ID 不能重复。
-2. **自己确认清单。** 逐项核对后，在根目录运行 `python3 runarc.py approve`。
+2. **自己确认清单。** 逐项核对后，在项目根目录运行 `python3 runarc.py approve`。
 3. **让 AI 跑测试。** 把[这段指令](docs/handoff.md)发给 AI，让它在最后一次改动后运行 `python3 runarc.py run`。
 4. **接手时复核。** 在同一工作区、同一 Python 环境中运行 `python3 runarc.py verify`，核对运行编号，并检查测试代码的改动。
 
 `verify` 只比对 RunArc 最近一次运行的记录与当前文件，不会重新跑测试，也不会读取之前的其他测试日志。清单之外的需求、测试里的断言是否正确，仍需你来判断。
+
+核对范围包括 Git 已跟踪的文件及未忽略的新文件。已安装的依赖与外部服务不在比对范围内。
 
 <details>
 <summary><strong>怎么写 pytest 或 unittest 清单？</strong></summary>
@@ -90,4 +109,10 @@ python3 demo.py
 
 ## 参与开发
 
-运行自身回归测试用 `python3 -B -m unittest discover -s tests -v`。没安装 pytest 时会跳过对应适配测试。反馈请用可公开的最小合成样例，避免提交真实日志与业务数据。
+[本地实测环境与复现步骤](docs/verification.md)
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+没安装 pytest 时会跳过对应适配测试。反馈请用可公开的最小合成样例，避免提交真实日志与业务数据。

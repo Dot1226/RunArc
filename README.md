@@ -1,35 +1,52 @@
-# Did the final code pass every required test?
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg">
+  <img alt="RunArc" src="docs/wordmark-light.svg" width="234">
+</picture>
 
-**RunArc** is a local CLI for reviewing AI-generated Python code. Run your chosen **pytest** or **unittest** tests through RunArc. At handoff, check that they all passed in one run and that the files still match what you tested.
+**Check that the code you received matches the code that passed your tests.**
 
-[简体中文](README.zh-CN.md) · [Watch the 21-second demo](docs/demo-en.mp4) · [Instructions for your AI agent](docs/handoff.md)
+RunArc is a local CLI for pytest and unittest. It records which tests passed together and saves a fingerprint of your working files. Check both when your coding agent hands the changes back.
 
-![RunArc demo. Rename, save and reopen passed. The test that checks the new title after reopening did not run. Result blocked, 3 of 4.](docs/checks.png)
+[简体中文](README.zh-CN.md) · [Setup](#setup) · [Agent instructions](docs/handoff.md) · [Test report](docs/verification.md) · [MIT](LICENSE)
 
-**Three tests passed. The fourth never ran.** In the demo, you rename a note from **Spring** to **Summer**. Rename, save and reopen each pass their own tests. The missing test does all three in sequence. Run it and the old title **Spring** comes back.
+## One edit after a passing run
 
-## Reproduce the bug
+All four tests pass. Then the agent edits how a note is saved. Here’s an [excerpt from the demo](docs/transcript.txt).
 
-[Download the ZIP](https://github.com/Dot1226/RunArc/archive/refs/heads/main.zip), unpack it and run this from the repository root. You need Git and Python 3.9+ on a POSIX system with `fcntl`, such as macOS or Linux. The demo needs no extra packages or AI account.
+```console
+$ python3 runarc.py run
+VERIFIED  4/4
 
-```sh
-python3 demo.py
+# One more edit to notes.py
+$ python3 runarc.py verify
+STALE
+
+$ python3 runarc.py run
+BLOCKED  3/4
 ```
 
-The demo fixes the bug in a temporary Git repository. Watch what happens **after the fix**.
+`verify` compares files without rerunning tests. Here, `STALE` means the files changed. The rerun reveals the actual regression. Reopening a saved note brings back the old title.
 
-| What you do | RunArc reports |
-| --- | --- |
-| Run the first three tests | `BLOCKED 3/4` |
-| Run only the fourth, which now passes | `BLOCKED 1/4` |
-| Run all four together | `VERIFIED 4/4` |
-| Edit the code, then verify again | `STALE` |
+**Try it from the repository root** · Git, Python 3.9+ and POSIX `fcntl` required.
 
-The final `STALE` is intentional. **Each run replaces the previous result.** If you fixed the fourth test by breaking the first, adding two runs together would hide the regression.
+```sh
+python3 examples/handoff.py
+```
 
-## Use it with your coding agent
+[Read the script](examples/handoff.py) · [See verdicts and exit codes](docs/transcript.txt) · [Inspect the failing test](examples/notes/checks_notes.py)
 
-RunArc is useful when an agent runs a subset of a slow suite. You choose which existing tests matter for this change. If your CI already runs the full suite on every final revision, you may not need another checklist.
+<details>
+<summary>Could I just read the diff or rerun the tests?</summary>
+
+Yes. A full diff shows the edit. In the example, `git diff --name-only` lists only `notes.py` both times. RunArc ties the latest run to the working files, approved list, checkout path and Python executable path and version. A changed list needs another review. Check dependencies and assertions separately.
+
+</details>
+
+## Setup
+
+Use RunArc when your full suite is slow and an agent keeps rerunning small subsets. Pick the regression tests that matter for this handoff. **Three passes in one run and one in another never count as four together.** Each run replaces the previous result. Try `python3 demo.py` or [watch the 21-second demo](docs/demo-en.mp4).
+
+If the full suite is fast, just rerun it. RunArc cannot find missing requirements, judge assertions or replace CI. Only run tests in projects you trust.
 
 1. **Choose the tests.** Copy [runarc.py](runarc.py) to the root of a trusted Git project. Create [runarc.json](examples/notes/runarc.json) beside it. Map each requirement to a different test ID from your own project.
 2. **Approve the list yourself.** Review the mapping, then run `python3 runarc.py approve` from the Git root.
@@ -37,6 +54,8 @@ RunArc is useful when an agent runs a subset of a slow suite. You choose which e
 4. **Check the result.** In the same working tree and Python environment, run `python3 runarc.py verify`. Compare the run ID and inspect the test changes.
 
 `verify` checks the latest local RunArc result against the current files. It does not rerun tests or import earlier test logs. A passing checklist only covers the tests you selected. You still need to review what they assert.
+
+The comparison covers tracked files and non-ignored new files. Installed dependencies and external services are outside its scope.
 
 <details>
 <summary><strong>Checklist examples for pytest and unittest</strong></summary>
@@ -89,6 +108,8 @@ Exit codes are `0` for success, `1` for an unmet check or busy lock and `2` for 
 </details>
 
 ## Development
+
+[Tested environments and reproduction steps](docs/verification.md)
 
 ```sh
 python3 -B -m unittest discover -s tests -v
